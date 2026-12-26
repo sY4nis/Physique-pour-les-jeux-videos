@@ -231,9 +231,31 @@ void sim_step(void) {
     }
 }
 
-void spring_draw(GLuint pId, GLuint objId){
-    //A REMPLIR POUR DESSINER LE LIEN ENTRE LES POINTS
-}
+//s01
+void spring_draw(GLuint pId, GLuint objId) {
+    for(int i = 0; i < world.num_res; i++){
+        int a = world.res[i].a;
+        int b = world.res[i].b;
+
+        vec2_t posA = world.particles[a].pos;
+        vec2_t posB = world.particles[b].pos;
+
+        vec2_t d = sub_vec(posB, posA);
+        float length = norm_vec(d);
+        float angle = atan2f(d.y, d.x);
+
+        vec2_t midpoint = scale_vec(add_vec(posA, posB), 0.5f);
+
+        gl4duBindMatrix("model");
+        gl4duLoadIdentityf();
+        gl4duTranslatef(midpoint.x, midpoint.y, 0.0f);
+        gl4duRotatef(angle * 180.0f / M_PI - 90.0f, 0.0f, 0.0f, 1.0f);
+        gl4duScalef(0.01f, (length)/2.0f, 0.0f); //should show when it stretches/compresses i.e. when length is not just spring.l0
+        gl4duSendMatrices();
+        glUniform4fv(glGetUniformLocation(pId, "couleur"), 1, world.particles[0].color);
+        gl4dgDraw(objId);
+    }
+} 
 
 void particle_draw(GLuint pId, GLuint objId) {
     for(int i = 0; i < world.num_parts; i++){
