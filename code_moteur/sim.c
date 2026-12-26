@@ -133,25 +133,26 @@ void apply_forces(int num_r, res_t *res, int num_p, particle_t *parts){
            parts[i].forces = add_vec(parts[i].forces,g);
     }
 }
-
-void contraintes(int num_p, particle_t * fix_p){
+void update_vitesse(int num_p, particle_t * parts, double dt){
     for(int i = 0; i < num_p; i++){
-        fix_p[i].forces = (vec2_t) {0.0f,0.0f}; 
-        fix_p[i].velocity = (vec2_t) {0.0f,0.0f}; 
+        vec2_t acceleration = scale_vec(parts[i].forces, 1.0/ parts[i].mass);
+        parts[i].velocity= add_vec(parts[i].velocity,scale_vec(acceleration,dt));
+    }
+}
+
+void apply_contraintes(int num_p, particle_t* parts){
+    for(int i = 0; i < num_p; i++){
+        if(parts[i].fix){
+            parts[i].forces = (vec2_t) {0.0f,0.0f}; 
+            parts[i].velocity = (vec2_t) {0.0f,0.0f}; 
+        }
     }
 }
 
 void update_position(int num_p, particle_t * parts,double dt){
-    vec2_t acceleration;
     for(int i = 0; i < num_p; i++){
-        if(parts[i].fix == 1){
-            //APPLY IMPULSE PEUT ETRE ? (_FAIRE EN SORTE QUE LA PART REVIENNENT À SA PLACE )
-        }else{
-            acceleration = scale_vec(parts[i].forces, 1.0/ parts[i].mass);
-            parts[i].velocity= add_vec(parts[i].velocity,scale_vec(acceleration,dt));
-            parts[i].pos.x+= parts[i].velocity.x*dt;
-            parts[i].pos.y+= parts[i].velocity.y*dt;
-        }
+        parts[i].pos.x+= parts[i].velocity.x*dt;
+        parts[i].pos.y+= parts[i].velocity.y*dt;
     }
 }
 
@@ -223,6 +224,8 @@ void sim_step(void) {
 
     while(accumulator >= fixed_dt){
         apply_forces(world.num_res,world.res,world.num_parts,world.particles);
+        update_vitesse(world.num_parts,world.particles,fixed_dt);
+        apply_contraintes(world.num_parts,world.particles);
         update_position(world.num_parts,world.particles,fixed_dt);
         accumulator -= fixed_dt;
     }
