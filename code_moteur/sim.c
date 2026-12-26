@@ -8,20 +8,19 @@
 #include <stdlib.h>
 #include <time.h>
 
-//structure correspondant à la position d'une particule dans un espace en 2 dimensions
 typedef struct vec2_t {
   float x;
   float y;
 } vec2_t;
 
+//spring
 typedef struct res_t{
-    int a ; // lien par l'indice des deux parts 
-    int b; // lien par l'indice des deux parts 
+    int a ; // lien par l'indice des deux particuless 
+    int b; // lien par l'indice des deux particules 
     float l0;
     float k; 
 }res_t;
 
-//structure correspondant à une seule particule
 typedef struct particle_t {
   float mass; //masse de la particule 
   vec2_t pos; //position sur la ligne
@@ -32,7 +31,6 @@ typedef struct particle_t {
   int fix;
 } particle_t;
 
-// structure correspondant au système que nous simulons
 typedef struct world_t { 
     int num_parts;
     int num_res;
@@ -48,15 +46,13 @@ vec2_t add_vec(vec2_t u, vec2_t v){
     vec2_t new_vec;
     new_vec.x= u.x + v.x;
     new_vec.y= u.y + v.y;
-    return new_vec;
-    
+    return new_vec; 
 }
 vec2_t sub_vec(vec2_t u, vec2_t v){
     vec2_t new_vec;
     new_vec.x= u.x - v.x;
     new_vec.y= u.y - v.y;
     return new_vec;
-    
 }
 vec2_t scale_vec(vec2_t u, float c){
     vec2_t new_vect2;
@@ -65,13 +61,11 @@ vec2_t scale_vec(vec2_t u, float c){
     return new_vect2;
 }
 
-//
 float dot_vec(vec2_t u, vec2_t v){
-    return u.x*v.x + u.y*v.y;
-                                 
+    return u.x*v.x + u.y*v.y;                         
 }
 
-//disrance d'un vecteur
+//longueur d'un vecteur c'est aussi sa norm apparemment 
 float norm_vec(vec2_t u){
     return sqrtf(dot_vec(u,u));
 }
@@ -91,6 +85,7 @@ particle_t init_part( float x , float y,int fix){
     new_p.color[1] = rand_f();
     new_p.color[2] = rand_f();
     new_p.color[3] = 1.0f;
+    new_p.forces = (vec2_t) {0.0f,0.0f};
     if(fix){
         new_p.fix = 0;
     }else{
@@ -104,26 +99,38 @@ res_t init_res(int a, int b){
     new_res.a = a;
     new_res.b = b;
     new_res.l0 = 0.2f;
-    new_res.k = 10.5;
+    new_res.k = 50.0;
     return new_res;
 }
-void apply_forces(int num_r, res_t *res, particle_t *parts){
+
+void apply_forces(int num_r, res_t *res, int num_p, particle_t *parts){
+    // Pour evier que les forces s'accumulent n'importe comment 
+    for(int i = 0; i< num_p; i++){
+        parts[i].forces = (vec2_t) {0.0f,0.0f}; 
+    }
     for(int i = 0; i < num_r; i++){
+        //dx c'est l'ecart entre deux parts du ressort
         vec2_t dx = sub_vec(parts[res[i].a].pos, parts[res[i].b].pos);
+        //longueur de l'ecart de deux parts
         float distance = norm_vec(dx);
         if(distance == 0.0f){
             continue;
         }
         float extension = distance - res[i].l0;
+        //direction
         vec2_t n = scale_vec(dx, 1.0f/distance);
+        // dans quel direction s'applique la force
         vec2_t f = scale_vec(n, extension*res[i].k);
         // ressort
         parts[res[i].a].forces = add_vec(parts[res[i].a].forces, scale_vec(f, -1.0f));
         parts[res[i].b].forces = add_vec(parts[res[i].b].forces, f);
 
-        vec2_t b =(vec2_t) {0.0f,-1.0f}; 
-        vec2_t g = scale_vec(b,parts[i].mass*9.81); // calcul de la gravité
-        parts[i].forces = add_vec(parts[i].forces,g);
+    }
+    for(int i = 0; i < num_p; i++){
+           //bas
+           vec2_t b =(vec2_t) {0.0f,-1.0f}; 
+           vec2_t g = scale_vec(b,parts[i].mass*9.81);
+           parts[i].forces = add_vec(parts[i].forces,g);
     }
 }
 
@@ -134,7 +141,8 @@ void contraintes(int num_p, particle_t * fix_p){
     }
 }
 
-void update_position(int num_p, particle_t * parts,double dt,vec2_t acceleration){
+void update_position(int num_p, particle_t * parts,double dt){
+    vec2_t acceleration;
     for(int i = 0; i < num_p; i++){
         if(parts[i].fix == 1){
             //APPLY IMPULSE PEUT ETRE ? (_FAIRE EN SORTE QUE LA PART REVIENNENT À SA PLACE )
@@ -146,7 +154,7 @@ void update_position(int num_p, particle_t * parts,double dt,vec2_t acceleration
         }
     }
 }
-     
+
 //récupère dt
 double get_dt() {
   static double pt = -1.0;
@@ -159,9 +167,8 @@ double get_dt() {
   return dt;
 }
 
-//initialises the world
+//initialises THE WORLD...
 void sim_init(void) {
-    //couleur des particles
     srand(time(NULL));
     int num_p = 0;
     int num_r= 0;
@@ -177,7 +184,6 @@ void sim_init(void) {
     res_t ressort = init_res(0,1);
     num_r += 1;
     
-
     //Creer les tableaux
     particle_t * parts = malloc(num_p * sizeof(particle_t));
     if(parts == NULL){
@@ -207,31 +213,23 @@ void sim_init(void) {
     world.num_fix = num_fix;
 }
 
-//used to decouple the physics' dt from the get_dt/gl4d framerate
 double accumulator = 0.0;
 
 //Main loop
 void sim_step(void) {
     const double fixed_dt = 1.0 / 60.0;
     double dt = get_dt();
-    particle_t *parts = world.particles;
-    particle_t *fix_p = world.fix_p;
     accumulator += dt;
-    vec2_t acceleration;
 
     while(accumulator >= fixed_dt){
-        apply_forces(world.num_res,world.res,parts);
-        contraintes(world.num_parts,fix_p);
-        update_position(world.num_parts,parts,dt,acceleration);
-
-        accumulator -= dt;
-        dt = get_dt();
+        apply_forces(world.num_res,world.res,world.num_parts,world.particles);
+        update_position(world.num_parts,world.particles,fixed_dt);
+        accumulator -= fixed_dt;
     }
-
-}  
+}
 
 void spring_draw(GLuint pId, GLuint objId){
-
+    //A REMPLIR POUR DESSINER LE LIEN ENTRE LES POINTS
 }
 
 void particle_draw(GLuint pId, GLuint objId) {
