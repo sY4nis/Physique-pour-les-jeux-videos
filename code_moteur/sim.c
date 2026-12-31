@@ -98,7 +98,8 @@ res_t init_res(int a, int b){
     res_t new_res;
     new_res.a = a;
     new_res.b = b;
-    new_res.l0 = 0.2f;
+    //longueur res
+    new_res.l0 = 0.5f;
     new_res.k = 50.0;
     return new_res;
 }
@@ -152,15 +153,17 @@ void apply_contraintes(int num_p, particle_t* parts, int num_r, res_t *res){
     vec2_t dx;
     for(int i = 0; i< num_r; i++){
         res_t current_r = res[i];
-        dx = sub_vec(parts[current_r.a].pos, parts[current_r.b].pos); 
+        dx = sub_vec(parts[current_r.b].pos, parts[current_r.a].pos); 
         float distance = norm_vec(dx);
         if(distance == 0.0f){
-            return;
+            continue;
         }
         vec2_t n = scale_vec(dx, 1.0f/distance);
         //à quel point
         float vel_rope = dot_vec(parts[current_r.b].velocity,n);
-        vec2_t dist_fix = scale_vec(n,vel_rope);
+        //trop loin
+        float loin = distance - current_r.l0;
+        vec2_t dist_fix = scale_vec(n, vel_rope + 10.0f*loin);
         //hmmm non tu ne vas pas là bas !
         parts[current_r.b].velocity = sub_vec(parts[current_r.b].velocity, dist_fix);
     }
