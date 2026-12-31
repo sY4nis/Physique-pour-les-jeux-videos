@@ -142,12 +142,26 @@ void update_vitesse(int num_p, particle_t * parts, double dt){
 
 void apply_contraintes(int num_p, particle_t* parts){
     for(int i = 0; i < num_p; i++){
+        //fix
         if(parts[i].fix){
             parts[i].forces = (vec2_t) {0.0f,0.0f}; 
             parts[i].velocity = (vec2_t) {0.0f,0.0f}; 
         }
     }
+    //part doit tjrs rester à la meme distance du clou 
+    vec2_t dx = sub_vec(parts[0].pos, parts[1].pos); 
+    float distance = norm_vec(dx);
+    if(distance == 0.0f){
+        return;
+    }
+    vec2_t n = scale_vec(dx, 1.0f/distance);
+    //à quel point
+    float vel_rope = dot_vec(parts[1].velocity,n);
+    vec2_t dist_fix = scale_vec(n,vel_rope);
+    //hmmm non tu ne vas pas là bas !
+    parts[1].velocity = sub_vec(parts[1].velocity, dist_fix);
 }
+
 
 void update_position(int num_p, particle_t * parts,double dt){
     for(int i = 0; i < num_p; i++){
@@ -179,7 +193,7 @@ void sim_init(void) {
     particle_t p_spring = init_part(0.0f,0.0f,0);
     num_p += 1;
     num_fix += 1;
-    particle_t p1 = init_part(0.0f, -0.5f,1);
+    particle_t p1 = init_part(0.5f, 0.0f,1);
     num_p += 1;
     //ressort
     res_t ressort = init_res(0,1);
@@ -198,7 +212,7 @@ void sim_init(void) {
     if(fix_p == NULL){
         return;
     }
-
+    
     //Ajoute au tableau
     parts[0] = p_spring; 
     parts[1] = p1;
@@ -210,8 +224,9 @@ void sim_init(void) {
     world.fix_p = fix_p;
     world.num_parts = num_p;
     world.res = res;
-    world.num_res = num_r;
     world.num_fix = num_fix;
+    // mettre à 0 à la fin
+    world.num_res = num_r;
 }
 
 double accumulator = 0.0;
@@ -277,4 +292,4 @@ void world_free(void) {
 //Contraintes
 //RESTER SUR PLACE
 //DISTANCE FIXE
-//RESTER SUR UNE COURBE*
+
