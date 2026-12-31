@@ -140,7 +140,7 @@ void update_vitesse(int num_p, particle_t * parts, double dt){
     }
 }
 
-void apply_contraintes(int num_p, particle_t* parts){
+void apply_contraintes(int num_p, particle_t* parts, int num_r, res_t *res){
     for(int i = 0; i < num_p; i++){
         //fix
         if(parts[i].fix){
@@ -149,17 +149,21 @@ void apply_contraintes(int num_p, particle_t* parts){
         }
     }
     //part doit tjrs rester à la meme distance du clou 
-    vec2_t dx = sub_vec(parts[0].pos, parts[1].pos); 
-    float distance = norm_vec(dx);
-    if(distance == 0.0f){
-        return;
+    vec2_t dx;
+    for(int i = 0; i< num_r; i++){
+        res_t current_r = res[i];
+        dx = sub_vec(parts[current_r.a].pos, parts[current_r.b].pos); 
+        float distance = norm_vec(dx);
+        if(distance == 0.0f){
+            return;
+        }
+        vec2_t n = scale_vec(dx, 1.0f/distance);
+        //à quel point
+        float vel_rope = dot_vec(parts[current_r.b].velocity,n);
+        vec2_t dist_fix = scale_vec(n,vel_rope);
+        //hmmm non tu ne vas pas là bas !
+        parts[current_r.b].velocity = sub_vec(parts[current_r.b].velocity, dist_fix);
     }
-    vec2_t n = scale_vec(dx, 1.0f/distance);
-    //à quel point
-    float vel_rope = dot_vec(parts[1].velocity,n);
-    vec2_t dist_fix = scale_vec(n,vel_rope);
-    //hmmm non tu ne vas pas là bas !
-    parts[1].velocity = sub_vec(parts[1].velocity, dist_fix);
 }
 
 
@@ -240,7 +244,7 @@ void sim_step(void) {
     while(accumulator >= fixed_dt){
         apply_forces(world.num_res,world.res,world.num_parts,world.particles);
         update_vitesse(world.num_parts,world.particles,fixed_dt);
-        apply_contraintes(world.num_parts,world.particles);
+        apply_contraintes(world.num_parts,world.particles,world.num_res,world.res);
         update_position(world.num_parts,world.particles,fixed_dt);
         accumulator -= fixed_dt;
     }
